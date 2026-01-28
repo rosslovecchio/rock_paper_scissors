@@ -1,6 +1,6 @@
 import random
 import time
-
+import math
 import cv2
 import mediapipe as mp
 
@@ -79,7 +79,7 @@ def main():
 
     computer_choice = random.choice(["rock", "paper", "scissors"])
     last_update = time.time()
-
+    round_duration = 3
     with mp_hands.Hands(
         static_image_mode=False,
         max_num_hands=1,
@@ -105,9 +105,13 @@ def main():
                     frame, hand_landmarks, mp_hands.HAND_CONNECTIONS
                 )
 
-            if time.time() - last_update > 3:
+            elapsed = time.time() - last_update
+            if elapsed >= round_duration:
                 computer_choice = random.choice(["rock", "paper", "scissors"])
                 last_update = time.time()
+                elapsed = 0
+
+            countdown_value = max(1, math.ceil(round_duration - elapsed))
 
             if player_move in {"rock", "paper", "scissors"}:
                 result_text = decide_winner(player_move, computer_choice)
@@ -139,6 +143,15 @@ def main():
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.9,
                 (0, 255, 255),
+                2,
+            )
+            cv2.putText(
+                frame,
+                f"Next move in: {countdown_value}",
+                (10, 135),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.9,
+                (255, 255, 255),
                 2,
             )
 
