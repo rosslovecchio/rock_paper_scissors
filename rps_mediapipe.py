@@ -8,23 +8,39 @@ import mediapipe as mp
 FINGER_TIPS = [4, 8, 12, 16, 20]
 FINGER_PIPS = [2, 6, 10, 14, 18]
 
+def _distance(point_a, point_b):
+    return ((point_a.x - point_b.x) ** 2 + (point_a.y - point_b.y) ** 2) ** 0.5
+
 
 def get_finger_states(hand_landmarks, handedness_label):
     """Return list of booleans [thumb, index, middle, ring, pinky]."""
     landmarks = hand_landmarks.landmark
+    wrist = landmarks[0]
 
     thumb_tip = landmarks[FINGER_TIPS[0]]
     thumb_ip = landmarks[FINGER_PIPS[0]]
+    thumb_mcp = landmarks[1]
+
     if handedness_label == "Right":
-        thumb_extended = thumb_tip.x < thumb_ip.x
+        thumb_aligned = thumb_tip.x < thumb_ip.x < thumb_mcp.x
     else:
-        thumb_extended = thumb_tip.x > thumb_ip.x
+        thumb_aligned = thumb_tip.x > thumb_ip.x > thumb_mcp.x
+
+    thumb_distance = _distance(thumb_tip, wrist)
+    thumb_base_distance = _distance(thumb_mcp, wrist)
+    thumb_extended = thumb_aligned and thumb_distance > thumb_base_distance * 1.1
 
     states = [thumb_extended]
-    for tip_idx, pip_idx in zip(FINGER_TIPS[1:], FINGER_PIPS[1:]):
+    for tip_idx, pip_idx, mcp_idx in zip(
+        FINGER_TIPS[1:], FINGER_PIPS[1:], [5, 9, 13, 17]
+    ):
         tip = landmarks[tip_idx]
         pip = landmarks[pip_idx]
-        states.append(tip.y < pip.y)
+        mcp = landmarks[mcp_idx]
+
+        vertical_extended = tip.y < pip.y < mcp.y
+        distance_extended = _distance(tip, wrist) > _distance(mcp, wrist) * 1.1
+        states.append(vertical_extended and distance_extended)
 
     return states
 
@@ -32,16 +48,16 @@ def get_finger_states(hand_landmarks, handedness_label):
 def classify_rps(finger_states):
     """Classify rock/paper/scissors based on extended fingers."""
     thumb, index, middle, ring, pinky = finger_states
+    extended_count = sum(finger_states)
 
-    if index and middle and ring and pinky:# and thumb:
+    if extended_count >= 4:
         return "paper"
-    if not index and not middle and not ring and not pinky and not thumb:
+    if extended_count <= 1:
         return "rock"
     if index and middle and not ring and not pinky:
         return "scissors"
 
     return "unknown"
-
 
 def decide_winner(player, computer):
     if player == computer:
